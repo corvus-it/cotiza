@@ -162,3 +162,73 @@ async function deliver(email: CompanyEmail): Promise<SendResult> {
 		return { ok: false, reason: "failed", message: "No se pudo conectar con el servicio de correo." };
 	}
 }
+
+// ---------------------------------------------------------------------------
+// Correos de la plataforma (cuenta del usuario, no de un taller)
+// ---------------------------------------------------------------------------
+
+export type PlatformEmail = {
+	to: string;
+	subject: string;
+	template: ReactElement;
+	/** Para `email_logs` (exige empresa). Sin él, el envío no se registra. */
+	log?: { type: string; companyId: number; userId?: number | null };
+};
+
+/**
+ * Envía un correo de la cuenta (recuperar contraseña, verificar correo) desde
+ * `EMAIL_FROM` con el nombre de la plataforma, sin Reply-To de empresa.
+ */
+export async function sendPlatformEmail(email: PlatformEmail): Promise<SendResult> {
+	const result = await deliverPlatform(email);
+	if (email.log) {
+		try {
+			await db.insert(emailLogs).values({
+				companyId: email.log.companyId,
+				userId: email.log.userId ?? null,
+				type: email.log.type.slice(0, 30),
+				toEmail: email.to.slice(0, 150),
+				subject: email.subject.slice(0, 255),
+				status: result.ok ? "sent" : "failed",
+				providerId: result.ok ? result.id : null,
+				errorCode: result.ok ? null : result.reason,
+				error: result.ok ? null : result.message,
+			});
+		} catch (error) {
+			console.error("sendPlatformEmail: no se pudo registrar en email_logs", error);
+		}
+	}
+	return result;
+}
+
+async function deliverPlatform(email: PlatformEmail): Promise<SendResult> {
+	const api = resend();
+	const platformFrom = process.env.EMAIL_FROM?.trim();
+	if (!api || !platformFrom) {
+		return {
+			ok: false,
+			reason: "not-configured",
+			message: "El envío de correos no está configurado (faltan RESEND_API_KEY o EMAIL_FROM).",
+		};
+	}
+
+	const html = await render(email.template);
+	try {
+		const { data, error } = await api.emails.send({
+			from: `"CorvusGarage" <${platformFrom}>`,
+			to: email.to,
+			subject: email.subject,
+			html,
+			text: toPlainText(html),
+			tags: email.log ? [{ name: "type", value: tagValue(email.log.type) }] : undefined,
+		});
+		if (error || !data) {
+			console.error("sendPlatformEmail: Resend rechazó el envío", error);
+			return { ok: false, reason: "rejected", message: error?.message ?? "El proveedor rechazó el correo." };
+		}
+		return { ok: true, id: data.id };
+	} catch (error) {
+		console.error("sendPlatformEmail", error);
+		return { ok: false, reason: "failed", message: "No se pudo conectar con el servicio de correo." };
+	}
+}

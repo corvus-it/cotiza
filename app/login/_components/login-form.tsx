@@ -5,10 +5,11 @@ import Link from "next/link";
 import { useState, useTransition } from "react";
 import { login } from "@/lib/actions/auth";
 import styles from "../login.module.css";
+import type { LoginNotice } from "../page";
 
 type LoginValues = { email: string; password: string };
 
-export function LoginForm({ next, notice }: { next?: string; notice?: string }) {
+export function LoginForm({ next, notice }: { next?: string; notice?: LoginNotice }) {
 	const [pending, startTransition] = useTransition();
 	const [error, setError] = useState<string>();
 
@@ -26,8 +27,10 @@ export function LoginForm({ next, notice }: { next?: string; notice?: string }) 
 			<h1 className={styles.title}>Ingresa a tu taller</h1>
 			<p className={styles.subtitle}>Usa el correo y la contraseña que te dio el administrador de tu empresa.</p>
 
-			{(error ?? notice) && (
-				<Alert type={error ? "error" : "warning"} title={error ?? notice} showIcon style={{ marginBottom: 20 }} />
+			{error ? (
+				<Alert type="error" title={error} showIcon style={{ marginBottom: 20 }} />
+			) : (
+				notice && <Alert type={notice.type} title={notice.text} showIcon style={{ marginBottom: 20 }} />
 			)}
 
 			<Form<LoginValues> layout="vertical" onFinish={onFinish} disabled={pending} requiredMark={false} size="large">
@@ -49,7 +52,9 @@ export function LoginForm({ next, notice }: { next?: string; notice?: string }) 
 				</Button>
 			</Form>
 
-			<p className={styles.help}>¿Olvidaste tu contraseña? Pídele a un administrador que te asigne una nueva en «Mi empresa».</p>
+			<p className={styles.help}>
+				<Link href="/recuperar">¿Olvidaste tu contraseña?</Link>
+			</p>
 			<p className={styles.help}>
 				¿Tu taller aún no tiene cuenta? <Link href="/signup">Regístralo aquí</Link>.
 			</p>

@@ -7,9 +7,10 @@ import styles from "@/app/login/login.module.css";
 import { logout } from "@/lib/actions/auth";
 import { getCurrentUser } from "@/lib/auth/current-user";
 import { db } from "@/lib/db";
-import { companies } from "@/lib/db/schemas";
+import { companies, users } from "@/lib/db/schemas";
 import { formatCLP } from "@/lib/format";
 import { contactHref, getContact, PLANS } from "@/lib/marketing";
+import { VerifyEmail } from "./_components/verify-email";
 
 export const metadata: Metadata = { title: { absolute: "Cuenta pendiente de activación | CorvusGarage" } };
 
@@ -21,30 +22,33 @@ const DATE_CL = new Intl.DateTimeFormat("es-CL", { timeZone: "America/Santiago",
  * Es lo único que ven sus usuarios hasta la activación: `authorize()` redirige
  * aquí desde cualquier otra página o acción.
  */
-export default function ActivationPage() {
+export default function ActivationPage({ searchParams }: PageProps<"/activacion">) {
 	return (
 		<main className={styles.page}>
 			<LoginPanel />
 			<section className={styles.formSide}>
 				<Suspense fallback={null}>
-					<Activation />
+					<Activation searchParams={searchParams} />
 				</Suspense>
 			</section>
 		</main>
 	);
 }
 
-async function Activation() {
-	const user = await getCurrentUser();
+async function Activation({ searchParams }: Pick<PageProps<"/activacion">, "searchParams">) {
+	const [{ correo }, user] = await Promise.all([searchParams, getCurrentUser()]);
 	if (!user) redirect("/login?next=/activacion");
 	if (user.companyId === null) redirect("/login?error=sin-empresa");
 	if (user.companyActive) redirect("/");
 
-	const [company] = await db
-		.select({ name: companies.name, rut: companies.rut, plan: companies.plan, createdAt: companies.createdAt })
-		.from(companies)
-		.where(eq(companies.id, user.companyId))
-		.limit(1);
+	const [[company], [account]] = await Promise.all([
+		db
+			.select({ name: companies.name, rut: companies.rut, plan: companies.plan, createdAt: companies.createdAt })
+			.from(companies)
+			.where(eq(companies.id, user.companyId))
+			.limit(1),
+		db.select({ verifiedAt: users.emailVerifiedAt }).from(users).where(eq(users.id, user.id)).limit(1),
+	]);
 	if (!company) redirect("/login?error=sin-empresa");
 
 	const plan = PLANS.find((p) => p.id === company.plan) ?? null;
@@ -61,6 +65,12 @@ async function Activation() {
 				Registramos tu taller. Podrás crear presupuestos, clientes y vehículos en cuanto confirmemos el pago del
 				plan.
 			</p>
+
+			<VerifyEmail
+				email={user.email}
+				verified={Boolean(account?.verifiedAt)}
+				notice={typeof correo === "string" ? correo : undefined}
+			/>
 
 			<dl className={styles.summary}>
 				<dt>Empresa</dt>

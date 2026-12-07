@@ -37,3 +37,9 @@ const [company] = rows;
 console.log(
 	`Empresa activa: ${company.name} (${company.rut}), plan ${company.plan ?? "sin plan"}, desde ${company.activated_at}.`,
 );
+
+const unverified = await sql`
+	select email from users
+	where company_id = ${company.id} and active and email_verified_at is null`;
+if (unverified.length > 0)
+	console.warn(`Ojo: correos sin confirmar en esta empresa: ${unverified.map((u) => u.email).join(", ")}.`);

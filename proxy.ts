@@ -2,12 +2,13 @@ import { NextResponse, type NextRequest } from "next/server";
 
 /*
  * Revisión optimista: sin cookie de sesión → al login (salvo las páginas
- * públicas: la de venta en `/`, el login y el registro). La validación real
+ * públicas: la de venta en `/`, el login, el registro, recuperar la contraseña
+ * y verificar el correo). La validación real
  * (sesión vigente, usuario activo, empresa) la hace `authorize()` en el
  * servidor, en cada página y Server Action.
  */
 const SESSION_COOKIE = "cg_session";
-const PUBLIC_PATHS = new Set(["/", "/login", "/signup"]);
+const PUBLIC_PATHS = new Set(["/", "/login", "/signup", "/recuperar", "/recuperar/nueva", "/verificar"]);
 
 export function proxy(request: NextRequest) {
 	const { pathname, search } = request.nextUrl;

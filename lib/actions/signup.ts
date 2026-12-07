@@ -3,6 +3,8 @@
 import { and, eq } from "drizzle-orm";
 import { redirect } from "next/navigation";
 import { hashPassword } from "@/lib/auth/password";
+import { sendVerificationEmail } from "@/lib/auth/account-emails";
+import { clientIp, isLimited, minutes, recordAttempt, type Rule } from "@/lib/auth/rate-limit";
 import { createSession } from "@/lib/auth/session";
 import { ADMIN_ROLE, parseSignupInput, type SignupState } from "@/lib/company/validation";
 import { db } from "@/lib/db";
@@ -34,7 +36,14 @@ export async function signup(input: unknown): Promise<SignupState> {
 	if (!parsed.ok) return { ok: false, fieldErrors: parsed.fieldErrors };
 	const { company, admin, password, plan } = parsed.data;
 
+	// Evita cuentas en masa: 5 registros por IP cada hora.
+	const rules: Rule[] = [{ key: `signup:ip:${await clientIp()}`, max: 5, windowMs: minutes(60) }];
+	if (await isLimited(rules))
+		return { ok: false, message: "Demasiados registros desde tu conexión. Inténtalo más tarde." };
+	await recordAttempt(rules);
+
 	let userId: number;
+	let companyId: number;
 	try {
 		const [role] = await db
 			.select({ id: roles.id })
@@ -73,6 +82,7 @@ export async function signup(input: unknown): Promise<SignupState> {
 				.values({ name: admin.name, email: admin.email, passwordHash, rolId: role.id, companyId: created.id })
 				.returning({ id: users.id });
 			userId = user.id;
+			companyId = created.id;
 
 			await db
 				.insert(serviceTypes)
@@ -88,6 +98,14 @@ export async function signup(input: unknown): Promise<SignupState> {
 			return { ok: false, message: "El RUT o el correo ya están registrados. Si es tu taller, ingresa con tu cuenta." };
 		console.error("signup", error);
 		return FAILED;
+	}
+
+	// Si el correo de verificación falla, se puede reenviar desde /activacion.
+	try {
+		const sent = await sendVerificationEmail({ id: userId, name: admin.name, email: admin.email, companyId });
+		if (!sent.ok) console.error("signup: correo de verificación", sent.reason, sent.message);
+	} catch (error) {
+		console.error("signup: correo de verificación", error);
 	}
 
 	// La cuenta ya existe: si la sesión no se puede abrir, que ingrese a mano.

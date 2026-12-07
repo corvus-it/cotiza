@@ -8,8 +8,17 @@ import styles from "./login.module.css";
 
 export const metadata: Metadata = { title: { absolute: "Ingresar | CorvusGarage" } };
 
-const ERRORS: Record<string, string> = {
-	"sin-empresa": "Tu usuario no tiene una empresa asignada. Pide a un administrador que te agregue.",
+export type LoginNotice = { type: "success" | "warning"; text: string };
+
+/** Avisos por `?error=` o `?aviso=` en la URL. */
+const NOTICES: Record<string, LoginNotice> = {
+	"sin-empresa": {
+		type: "warning",
+		text: "Tu usuario no tiene una empresa asignada. Pide a un administrador que te agregue.",
+	},
+	"clave-cambiada": { type: "success", text: "Contraseña actualizada. Ingresa con la nueva." },
+	"correo-verificado": { type: "success", text: "Correo confirmado. Ingresa para continuar." },
+	"enlace-invalido": { type: "warning", text: "El enlace no es válido o ya venció. Ingresa para pedir uno nuevo." },
 };
 
 export default function LoginPage({ searchParams }: PageProps<"/login">) {
@@ -26,14 +35,15 @@ export default function LoginPage({ searchParams }: PageProps<"/login">) {
 }
 
 async function Login({ searchParams }: Pick<PageProps<"/login">, "searchParams">) {
-	const [{ next, error }, user] = await Promise.all([searchParams, getCurrentUser()]);
+	const [{ next, error, aviso }, user] = await Promise.all([searchParams, getCurrentUser()]);
+	const key = typeof aviso === "string" ? aviso : typeof error === "string" ? error : undefined;
 	// Con sesión válida no tiene sentido mostrar el login.
 	if (user?.companyId != null) redirect("/");
 
 	return (
 		<LoginForm
 			next={typeof next === "string" ? next : undefined}
-			notice={typeof error === "string" ? ERRORS[error] : undefined}
+			notice={key ? NOTICES[key] : undefined}
 		/>
 	);
 }

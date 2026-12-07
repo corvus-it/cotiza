@@ -10,6 +10,7 @@ import {
 	LogOutIcon,
 	MenuIcon,
 	PlusIcon,
+	UserRoundIcon,
 	UsersIcon,
 	type LucideIcon,
 } from "lucide-react";
@@ -39,7 +40,10 @@ const NAV_ITEMS: NavItem[] = [
 	{ href: "/vehicles", label: "Vehículos", icon: CarIcon },
 ];
 
-const SETTINGS_ITEMS: NavItem[] = [{ href: "/company", label: "Mi empresa", icon: Building2Icon }];
+const SETTINGS_ITEMS: NavItem[] = [
+	{ href: "/company", label: "Mi empresa", icon: Building2Icon },
+	{ href: "/cuenta", label: "Mi cuenta", icon: UserRoundIcon },
+];
 
 const theme: ThemeConfig = {
 	token: {
