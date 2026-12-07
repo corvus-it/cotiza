@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { AccessAlert } from "@/app/budgets/_components/access-alert";
 import { LoadingFallback } from "@/app/components/loading-fallback";
@@ -38,6 +39,7 @@ export default function Home({ searchParams }: PageProps<"/">) {
 async function HomeSwitch({ searchParams }: Pick<PageProps<"/">, "searchParams">) {
 	const user = await getCurrentUser();
 	if (user?.companyId == null) return <Landing contact={getContact()} />;
+	if (!user.companyActive) redirect("/activacion");
 
 	return (
 		<Page>

@@ -13,6 +13,7 @@ import {
 	Space,
 	Table,
 	Tag,
+	Tooltip,
 	Typography,
 	type TableColumnsType,
 } from "antd";
@@ -37,15 +38,22 @@ type WorkersTableProps = {
 	roles: RoleOption[];
 	currentUserId: number;
 	readOnly: boolean;
+	userLimit: { planName: string; max: number } | null;
 };
 
 /** `null` = modal cerrado; `"new"` = alta; un trabajador = edición. */
 type Editing = null | "new" | Worker;
 
-export function WorkersTable({ workers, roles, currentUserId, readOnly }: WorkersTableProps) {
+export function WorkersTable({ workers, roles, currentUserId, readOnly, userLimit }: WorkersTableProps) {
 	const { message } = App.useApp();
 	const [editing, setEditing] = useState<Editing>(null);
 	const [toggling, startToggle] = useTransition();
+	const activeCount = workers.filter((w) => w.active).length;
+	// El servidor vuelve a comprobar el límite; esto solo evita abrir el formulario en vano.
+	const atLimit = userLimit !== null && activeCount >= userLimit.max;
+	const limitText = userLimit
+		? `Tu plan ${userLimit.planName} permite hasta ${userLimit.max} usuarios activos.`
+		: undefined;
 
 	function onToggle(worker: Worker) {
 		startToggle(async () => {
@@ -136,11 +144,26 @@ export function WorkersTable({ workers, roles, currentUserId, readOnly }: Worker
 					trabajadores.
 				</Typography.Text>
 				{!readOnly && (
-					<Button type="primary" icon={<PlusIcon size={16} />} onClick={() => setEditing("new")}>
-						Nuevo trabajador
-					</Button>
+					<Tooltip title={atLimit ? `${limitText} Desactiva uno para agregar otro.` : undefined}>
+						<Button
+							type="primary"
+							icon={<PlusIcon size={16} />}
+							onClick={() => setEditing("new")}
+							disabled={atLimit}
+						>
+							Nuevo trabajador
+						</Button>
+					</Tooltip>
 				)}
 			</Flex>
+			{userLimit && (
+				<Alert
+					type={atLimit ? "warning" : "info"}
+					showIcon
+					title={`${activeCount} de ${userLimit.max} usuarios activos`}
+					description={atLimit ? `${limitText} Desactiva uno para agregar o reactivar otro.` : limitText}
+				/>
+			)}
 			<Table<Worker>
 				rowKey="id"
 				columns={columns}

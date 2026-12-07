@@ -5,6 +5,7 @@ import { AccessAlert } from "@/app/budgets/_components/access-alert";
 import { LoadingFallback } from "@/app/components/loading-fallback";
 import { Page } from "@/app/components/page-layout";
 import { getCompanyAccess, listRoleOptions, listWorkers } from "@/lib/company/queries";
+import { planUserLimit } from "@/lib/marketing";
 import { CompanySettings } from "./_components/company-settings";
 
 export const metadata: Metadata = { title: "Mi empresa" };
@@ -62,6 +63,7 @@ async function Company({ searchParams }: Pick<PageProps<"/company">, "searchPara
 				}}
 				workers={workers}
 				roles={roles}
+				userLimit={planUserLimit(company.plan)}
 			/>
 		</>
 	);

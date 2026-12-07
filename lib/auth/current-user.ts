@@ -1,8 +1,8 @@
 import "server-only";
-import { and, eq, gt } from "drizzle-orm";
+import { and, eq, gt, sql } from "drizzle-orm";
 import { cache } from "react";
 import { db } from "@/lib/db";
-import { roles, sessions, users } from "@/lib/db/schemas";
+import { companies, roles, sessions, users } from "@/lib/db/schemas";
 import { currentSessionId } from "./session";
 
 export type CurrentUser = {
@@ -11,6 +11,8 @@ export type CurrentUser = {
 	email: string;
 	roleCode: string;
 	companyId: number | null;
+	/** La empresa está activa (pago confirmado). `false` si está pendiente o no hay empresa. */
+	companyActive: boolean;
 };
 
 /**
@@ -31,10 +33,12 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
 			email: users.email,
 			roleCode: roles.code,
 			companyId: users.companyId,
+			companyActive: sql<boolean>`${companies.activatedAt} IS NOT NULL`.mapWith(Boolean),
 		})
 		.from(sessions)
 		.innerJoin(users, eq(users.id, sessions.userId))
 		.innerJoin(roles, eq(roles.id, users.rolId))
+		.leftJoin(companies, eq(companies.id, users.companyId))
 		.where(and(eq(sessions.id, sessionId), gt(sessions.expiresAt, new Date()), eq(users.active, true)))
 		.limit(1);
 

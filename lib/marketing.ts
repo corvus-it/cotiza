@@ -13,6 +13,8 @@ export type Plan = {
 	pitch: string;
 	features: string[];
 	highlighted?: boolean;
+	/** Máximo de usuarios ACTIVOS de la empresa; `null` = ilimitados. */
+	maxUsers: number | null;
 };
 
 export const PLANS: Plan[] = [
@@ -20,6 +22,7 @@ export const PLANS: Plan[] = [
 		id: "taller",
 		name: "Taller",
 		price: 15_000,
+		maxUsers: 3,
 		pitch: "Para el taller que quiere ordenar sus presupuestos y mandarlos por correo.",
 		features: [
 			"Presupuestos, clientes y vehículos ilimitados",
@@ -33,6 +36,7 @@ export const PLANS: Plan[] = [
 		id: "pro",
 		name: "Taller Pro",
 		price: 30_000,
+		maxUsers: null,
 		pitch: "Para el taller que hace seguimiento y quiere cerrar más trabajos.",
 		highlighted: true,
 		features: [
@@ -59,6 +63,15 @@ export const PLAN_COMPARISON: { feature: string; taller: boolean | string; pro: 
 	{ feature: "Exportación a Excel", taller: false, pro: true },
 	{ feature: "Soporte", taller: "Correo", pro: "WhatsApp prioritario" },
 ];
+
+/**
+ * Límite de usuarios activos según el plan de la empresa. `null` = sin límite
+ * (plan sin tope o empresa anterior al registro público, sin plan).
+ */
+export function planUserLimit(planId: string | null): { planName: string; max: number } | null {
+	const plan = PLANS.find((p) => p.id === planId);
+	return plan?.maxUsers != null ? { planName: plan.name, max: plan.maxUsers } : null;
+}
 
 export const withIva = (net: number) => Math.round(net * (1 + IVA_RATE));
 

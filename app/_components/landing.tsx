@@ -176,9 +176,14 @@ export function Landing({ contact }: { contact: Contact }) {
 					<a href="#planes">Planes</a>
 					<a href="#preguntas">Preguntas</a>
 				</nav>
-				<Link href="/login" className={styles.navLogin}>
-					Ingresar
-				</Link>
+				<span className={styles.navActions}>
+					<Link href="/login" className={styles.navLink}>
+						Ingresar
+					</Link>
+					<Link href="/signup" className={styles.navLogin}>
+						Crear cuenta
+					</Link>
+				</span>
 			</header>
 
 			<main>
@@ -190,9 +195,9 @@ export function Landing({ contact }: { contact: Contact }) {
 							clientes y sus vehículos por patente, y te avisa qué presupuestos están por vencer.
 						</p>
 						<div className={styles.heroActions}>
-							<a href="#planes" className={styles.primary}>
-								Ver planes
-							</a>
+							<Link href="/signup" className={styles.primary}>
+								Registrar mi taller
+							</Link>
 							{hasContact && (
 								<a href={trialHref} className={styles.secondary} target="_blank" rel="noreferrer">
 									Hablar con nosotros
@@ -263,13 +268,12 @@ export function Landing({ contact }: { contact: Contact }) {
 										</li>
 									))}
 								</ul>
-								<a
-									href={contactHref(contact, `Hola, quiero contratar el plan ${plan.name} de CorvusGarage.`)}
+								<Link
+									href={`/signup?plan=${plan.id}`}
 									className={plan.highlighted ? styles.primary : styles.secondaryDark}
-									{...(hasContact ? { target: "_blank", rel: "noreferrer" } : {})}
 								>
-									{hasContact ? `Quiero el plan ${plan.name}` : "Ingresar"}
-								</a>
+									Quiero el plan {plan.name}
+								</Link>
 							</article>
 						))}
 					</div>
@@ -315,9 +319,9 @@ export function Landing({ contact }: { contact: Contact }) {
 
 				<section className={styles.closing}>
 					<h2 className={styles.closingTitle}>Deja el cuaderno y la calculadora.</h2>
-					<a href="#planes" className={styles.primary}>
-						Elegir un plan
-					</a>
+					<Link href="/signup" className={styles.primary}>
+						Registrar mi taller
+					</Link>
 				</section>
 			</main>
 

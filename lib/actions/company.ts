@@ -1,6 +1,6 @@
 "use server";
 
-import { and, eq } from "drizzle-orm";
+import { and, count, eq } from "drizzle-orm";
 import { refresh } from "next/cache";
 import { authorize } from "@/lib/auth/authorize";
 import { hashPassword } from "@/lib/auth/password";
@@ -16,7 +16,8 @@ import {
 import { db } from "@/lib/db";
 import { isUniqueViolation } from "@/lib/db/errors";
 import { parseId } from "@/lib/db/parse-id";
-import { companies, roles, users } from "@/lib/db/schemas";
+import { companies, roles, users, type Company } from "@/lib/db/schemas";
+import { planUserLimit } from "@/lib/marketing";
 
 type Failure = { ok: false; message: string };
 
@@ -88,6 +89,24 @@ async function findWorker(id: number, companyId: number) {
 	return row ?? null;
 }
 
+/**
+ * Error si la empresa ya llegó al máximo de usuarios activos de su plan.
+ * Se revisa antes de crear o reactivar un usuario.
+ */
+async function userLimitError(company: Pick<Company, "id" | "plan">): Promise<Failure | null> {
+	const limit = planUserLimit(company.plan);
+	if (!limit) return null;
+	const [{ active }] = await db
+		.select({ active: count() })
+		.from(users)
+		.where(and(eq(users.companyId, company.id), eq(users.active, true)));
+	if (active < limit.max) return null;
+	return {
+		ok: false,
+		message: `Tu plan ${limit.planName} permite hasta ${limit.max} usuarios activos. Desactiva uno o cámbiate a un plan con más usuarios.`,
+	};
+}
+
 export async function createWorker(input: unknown): Promise<WorkerActionState> {
 	const access = await adminAccess();
 	if (!access.ok) return access;
@@ -99,6 +118,9 @@ export async function createWorker(input: unknown): Promise<WorkerActionState> {
 	try {
 		if (!(await activeRoleCode(data.roleId)))
 			return { ok: false, fieldErrors: { roleId: "El rol no existe o está inactivo." } };
+
+		const overLimit = await userLimitError(access.company);
+		if (overLimit) return overLimit;
 
 		await db.insert(users).values({
 			name: data.name,
@@ -175,6 +197,20 @@ export async function setWorkerActive(rawId: unknown, active: unknown): Promise<
 	if (id === access.user.id && !active) return { ok: false, message: "No puedes desactivar tu propio usuario." };
 
 	try {
+		if (active) {
+			const [worker] = await db
+				.select({ active: users.active })
+				.from(users)
+				.where(and(eq(users.id, id), eq(users.companyId, access.company.id)))
+				.limit(1);
+			if (!worker) return { ok: false, message: "El trabajador no existe en tu empresa." };
+			// Reactivar suma un usuario activo; si ya lo está, no cambia nada.
+			if (!worker.active) {
+				const overLimit = await userLimitError(access.company);
+				if (overLimit) return overLimit;
+			}
+		}
+
 		const updated = await db
 			.update(users)
 			.set({ active, updatedAt: new Date() })

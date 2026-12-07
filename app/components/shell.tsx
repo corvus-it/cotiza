@@ -19,7 +19,8 @@ export async function Shell({ children }: { children: ReactNode }) {
 	const user = await getCurrentUser();
 	let account: ShellAccount | null = null;
 
-	if (user?.companyId != null) {
+	// Empresa pendiente de activación: sin barra lateral (solo ve /activacion).
+	if (user?.companyId != null && user.companyActive) {
 		const [company] = await db
 			.select({ name: companies.name })
 			.from(companies)

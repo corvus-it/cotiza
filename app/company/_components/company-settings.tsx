@@ -14,9 +14,19 @@ type CompanySettingsProps = {
 	company: CompanyInput;
 	workers: Worker[];
 	roles: RoleOption[];
+	/** Máximo de usuarios activos del plan; `null` = sin límite. */
+	userLimit: { planName: string; max: number } | null;
 };
 
-export function CompanySettings({ tab, canEdit, currentUserId, company, workers, roles }: CompanySettingsProps) {
+export function CompanySettings({
+	tab,
+	canEdit,
+	currentUserId,
+	company,
+	workers,
+	roles,
+	userLimit,
+}: CompanySettingsProps) {
 	const router = useRouter();
 	const pathname = usePathname();
 
@@ -41,6 +51,7 @@ export function CompanySettings({ tab, canEdit, currentUserId, company, workers,
 								roles={roles}
 								currentUserId={currentUserId}
 								readOnly={!canEdit}
+								userLimit={userLimit}
 							/>
 						),
 					},

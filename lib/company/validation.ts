@@ -173,3 +173,80 @@ export function parseWorkerInput(
 	if (Object.keys(errors).length > 0) return { ok: false, fieldErrors: errors };
 	return { ok: true, data: { name, email, roleId: roleId! }, password: password || null };
 }
+
+// ---------------------------------------------------------------------------
+// Registro de una empresa nueva (empresa + su primer administrador)
+// ---------------------------------------------------------------------------
+
+export type SignupInput = {
+	rut: string;
+	name: string;
+	businessActivity?: string | null;
+	phone?: string | null;
+	adminName: string;
+	adminEmail: string;
+	password: string;
+	plan?: string | null;
+};
+
+export type SignupData = {
+	company: CompanyData;
+	admin: { name: string; email: string };
+	password: string;
+	plan: string;
+};
+
+export type SignupFieldErrors = Partial<Record<keyof SignupInput, string>>;
+
+export type SignupState = { ok: false; message?: string; fieldErrors?: SignupFieldErrors };
+
+/**
+ * Valida el formulario de registro. Los datos de la empresa pasan por
+ * `parseCompanyInput` (mismas reglas que «Mi empresa»); el administrador, por
+ * `parseWorkerInput` con la contraseña obligatoria.
+ */
+export function parseSignupInput(
+	input: unknown,
+	allowedPlans: readonly string[],
+): { ok: true; data: SignupData } | { ok: false; fieldErrors: SignupFieldErrors } {
+	const raw = (input ?? {}) as Record<string, unknown>;
+
+	const company = parseCompanyInput({
+		rut: raw.rut,
+		name: raw.name,
+		businessActivity: raw.businessActivity,
+		phone: raw.phone,
+	});
+	// El rol se asigna en el servidor; aquí solo interesa nombre, correo y contraseña.
+	const admin = parseWorkerInput(
+		{ name: raw.adminName, email: raw.adminEmail, password: raw.password, roleId: 1 },
+		{ passwordRequired: true },
+	);
+	// El plan define el límite de usuarios: es obligatorio y debe existir.
+	const plan = typeof raw.plan === "string" && allowedPlans.includes(raw.plan) ? raw.plan : null;
+
+	const errors: SignupFieldErrors = {};
+	if (!plan) errors.plan = "Elige un plan.";
+	if (!company.ok) {
+		const { rut, name, businessActivity, phone } = company.fieldErrors;
+		Object.assign(errors, { rut, name, businessActivity, phone });
+	}
+	if (!admin.ok) {
+		const { name, email, password } = admin.fieldErrors;
+		Object.assign(errors, { adminName: name, adminEmail: email, password });
+	}
+	for (const key of Object.keys(errors) as (keyof SignupFieldErrors)[]) {
+		if (!errors[key]) delete errors[key];
+	}
+	if (!company.ok || !admin.ok || !plan || Object.keys(errors).length > 0) return { ok: false, fieldErrors: errors };
+
+	return {
+		ok: true,
+		data: {
+			company: company.data,
+			admin: { name: admin.data.name, email: admin.data.email },
+			password: admin.password!,
+			plan,
+		},
+	};
+}

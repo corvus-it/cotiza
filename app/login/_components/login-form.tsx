@@ -1,6 +1,7 @@
 "use client";
 
 import { Alert, Button, Form, Input } from "antd";
+import Link from "next/link";
 import { useState, useTransition } from "react";
 import { login } from "@/lib/actions/auth";
 import styles from "../login.module.css";
@@ -49,6 +50,9 @@ export function LoginForm({ next, notice }: { next?: string; notice?: string }) 
 			</Form>
 
 			<p className={styles.help}>¿Olvidaste tu contraseña? Pídele a un administrador que te asigne una nueva en «Mi empresa».</p>
+			<p className={styles.help}>
+				¿Tu taller aún no tiene cuenta? <Link href="/signup">Regístralo aquí</Link>.
+			</p>
 		</div>
 	);
 }
