@@ -2,18 +2,22 @@
 
 import { Card, Tabs } from "antd";
 import { usePathname, useRouter } from "next/navigation";
-import type { RoleOption, Worker } from "@/lib/company/queries";
+import type { RoleOption, ServiceTypeRow, Worker } from "@/lib/company/queries";
 import type { CompanyInput } from "@/lib/company/validation";
 import { CompanyForm } from "./company-form";
+import { ServiceTypesTable } from "./service-types-table";
 import { WorkersTable } from "./workers-table";
 
+export type CompanyTab = "data" | "workers" | "services";
+
 type CompanySettingsProps = {
-	tab: "data" | "workers";
+	tab: CompanyTab;
 	canEdit: boolean;
 	currentUserId: number;
 	company: CompanyInput;
 	workers: Worker[];
 	roles: RoleOption[];
+	serviceTypes: ServiceTypeRow[];
 	/** Máximo de usuarios activos del plan; `null` = sin límite. */
 	userLimit: { planName: string; max: number } | null;
 };
@@ -25,6 +29,7 @@ export function CompanySettings({
 	company,
 	workers,
 	roles,
+	serviceTypes,
 	userLimit,
 }: CompanySettingsProps) {
 	const router = useRouter();
@@ -35,7 +40,7 @@ export function CompanySettings({
 			<Tabs
 				activeKey={tab}
 				// La pestaña va en la URL para conservarla al recargar.
-				onChange={(key) => router.replace(key === "workers" ? `${pathname}?tab=workers` : pathname, { scroll: false })}
+				onChange={(key) => router.replace(key === "data" ? pathname : `${pathname}?tab=${key}`, { scroll: false })}
 				items={[
 					{
 						key: "data",
@@ -54,6 +59,11 @@ export function CompanySettings({
 								userLimit={userLimit}
 							/>
 						),
+					},
+					{
+						key: "services",
+						label: `Tipos de servicio (${serviceTypes.filter((t) => t.active).length})`,
+						children: <ServiceTypesTable types={serviceTypes} readOnly={!canEdit} />,
 					},
 				]}
 			/>

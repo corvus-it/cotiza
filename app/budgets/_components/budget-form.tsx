@@ -474,7 +474,12 @@ export function BudgetForm({
 										<Alert
 											type="warning"
 											showIcon
-											title="No hay tipos de servicio. Créalos con .harness/sql/004_datos_base.sql."
+											title={
+												<>
+													No hay tipos de servicio activos. Un administrador puede crearlos en{" "}
+													<Link href="/company?tab=services">Mi empresa → Tipos de servicio</Link>.
+												</>
+											}
 										/>
 									)}
 								</Flex>

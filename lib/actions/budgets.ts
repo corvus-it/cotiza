@@ -34,7 +34,7 @@ function codeFor(budgetNumber: number): string {
 
 /**
  * Comprueba en la BD que cliente y vehículo sean de la empresa y estén activos,
- * y que los tipos de servicio existan y estén activos.
+ * y que los tipos de servicio sean de la empresa y estén activos.
  */
 async function checkReferences(
 	data: BudgetData,
@@ -56,7 +56,7 @@ async function checkReferences(
 		db
 			.select({ id: serviceTypes.id, active: serviceTypes.active })
 			.from(serviceTypes)
-			.where(inArray(serviceTypes.id, serviceTypeIds)),
+			.where(and(inArray(serviceTypes.id, serviceTypeIds), eq(serviceTypes.companyId, companyId))),
 	]);
 
 	const errors: BudgetFieldErrors = {};

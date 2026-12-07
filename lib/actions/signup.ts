@@ -7,8 +7,9 @@ import { createSession } from "@/lib/auth/session";
 import { ADMIN_ROLE, parseSignupInput, type SignupState } from "@/lib/company/validation";
 import { db } from "@/lib/db";
 import { isUniqueViolation } from "@/lib/db/errors";
-import { companies, roles, users } from "@/lib/db/schemas";
+import { companies, roles, serviceTypes, users } from "@/lib/db/schemas";
 import { PLANS } from "@/lib/marketing";
+import { DEFAULT_SERVICE_TYPES } from "@/lib/service-types/defaults";
 
 const PLAN_IDS = PLANS.map((plan) => plan.id);
 
@@ -23,8 +24,10 @@ const FAILED: SignupState = { ok: false, message: "No se pudo crear la cuenta. I
  * (`companies.plan`). Hoy se activa a mano con `scripts/activate-company.mts`.
  * TODO(pagos): activar desde la confirmación de la pasarela de pago.
  *
+ * También le copia el catálogo base de tipos de servicio.
+ *
  * El driver `neon-http` no admite transacciones interactivas: si falla la
- * creación del usuario, se borra la empresa recién creada.
+ * creación del usuario o del catálogo, se borra lo recién creado.
  */
 export async function signup(input: unknown): Promise<SignupState> {
 	const parsed = parseSignupInput(input, PLAN_IDS);
@@ -70,7 +73,13 @@ export async function signup(input: unknown): Promise<SignupState> {
 				.values({ name: admin.name, email: admin.email, passwordHash, rolId: role.id, companyId: created.id })
 				.returning({ id: users.id });
 			userId = user.id;
+
+			await db
+				.insert(serviceTypes)
+				.values(DEFAULT_SERVICE_TYPES.map((name) => ({ companyId: created.id, name })));
 		} catch (error) {
+			await db.delete(serviceTypes).where(eq(serviceTypes.companyId, created.id));
+			await db.delete(users).where(eq(users.companyId, created.id));
 			await db.delete(companies).where(eq(companies.id, created.id));
 			throw error;
 		}

@@ -24,6 +24,7 @@ export const relations = defineRelations(schema, (r) => ({
 	},
 	companies: {
 		users: r.many.users(),
+		serviceTypes: r.many.serviceTypes(),
 		emailLogs: r.many.emailLogs(),
 	},
 	clients: {
@@ -33,6 +34,11 @@ export const relations = defineRelations(schema, (r) => ({
 		budgets: r.many.budgets(),
 	},
 	serviceTypes: {
+		company: r.one.companies({
+			from: r.serviceTypes.companyId,
+			to: r.companies.id,
+			optional: false,
+		}),
 		budgetDetails: r.many.budgetDetails(),
 	},
 	budgets: {

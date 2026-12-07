@@ -1,8 +1,8 @@
 import "server-only";
-import { asc, desc, eq } from "drizzle-orm";
+import { asc, count, desc, eq } from "drizzle-orm";
 import { getBudgetAccess } from "@/lib/budgets/queries";
 import { db } from "@/lib/db";
-import { roles, users, type Company } from "@/lib/db/schemas";
+import { budgetDetails, roles, serviceTypes, users, type Company } from "@/lib/db/schemas";
 import type { CurrentUser } from "@/lib/auth/current-user";
 import { ADMIN_ROLE } from "./validation";
 
@@ -56,4 +56,22 @@ export async function listRoleOptions(): Promise<RoleOption[]> {
 		.from(roles)
 		.where(eq(roles.active, true))
 		.orderBy(asc(roles.description));
+}
+
+export type ServiceTypeRow = { id: number; name: string; active: boolean; usedIn: number };
+
+/** Catálogo de tipos de servicio de la empresa (activos primero), con cuántas líneas los usan. */
+export async function listCompanyServiceTypes(companyId: number): Promise<ServiceTypeRow[]> {
+	return db
+		.select({
+			id: serviceTypes.id,
+			name: serviceTypes.name,
+			active: serviceTypes.active,
+			usedIn: count(budgetDetails.id),
+		})
+		.from(serviceTypes)
+		.leftJoin(budgetDetails, eq(budgetDetails.serviceTypeId, serviceTypes.id))
+		.where(eq(serviceTypes.companyId, companyId))
+		.groupBy(serviceTypes.id)
+		.orderBy(desc(serviceTypes.active), asc(serviceTypes.name));
 }

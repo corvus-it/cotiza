@@ -16,8 +16,9 @@ import {
 import { db } from "@/lib/db";
 import { isUniqueViolation } from "@/lib/db/errors";
 import { parseId } from "@/lib/db/parse-id";
-import { companies, roles, users, type Company } from "@/lib/db/schemas";
+import { companies, roles, serviceTypes, users, type Company } from "@/lib/db/schemas";
 import { planUserLimit } from "@/lib/marketing";
+import { parseServiceTypeInput, type ServiceTypeActionState } from "@/lib/service-types/validation";
 
 type Failure = { ok: false; message: string };
 
@@ -221,6 +222,89 @@ export async function setWorkerActive(rawId: unknown, active: unknown): Promise<
 	} catch (error) {
 		console.error("setWorkerActive", error);
 		return { ok: false, message: "No se pudo actualizar el trabajador. Inténtalo de nuevo." };
+	}
+
+	refresh();
+	return { ok: true };
+}
+
+// ---------------------------------------------------------------------------
+// Tipos de servicio (catálogo propio de la empresa)
+// ---------------------------------------------------------------------------
+
+const NAME_TAKEN: ServiceTypeActionState = {
+	ok: false,
+	fieldErrors: { name: "Ya existe un tipo de servicio con este nombre." },
+};
+
+export async function createServiceType(input: unknown): Promise<ServiceTypeActionState> {
+	const access = await adminAccess();
+	if (!access.ok) return access;
+
+	const parsed = parseServiceTypeInput(input);
+	if (!parsed.ok) return { ok: false, fieldErrors: parsed.fieldErrors };
+
+	try {
+		await db.insert(serviceTypes).values({ companyId: access.company.id, name: parsed.data.name });
+	} catch (error) {
+		if (isUniqueViolation(error)) return NAME_TAKEN;
+		console.error("createServiceType", error);
+		return { ok: false, message: "No se pudo crear el tipo de servicio. Inténtalo de nuevo." };
+	}
+
+	refresh();
+	return { ok: true };
+}
+
+/** Cambia el nombre. Los presupuestos que ya lo usan muestran el nombre nuevo. */
+export async function renameServiceType(rawId: unknown, input: unknown): Promise<ServiceTypeActionState> {
+	const access = await adminAccess();
+	if (!access.ok) return access;
+
+	const id = parseId(rawId);
+	if (id === null) return { ok: false, message: "Tipo de servicio inválido." };
+	const parsed = parseServiceTypeInput(input);
+	if (!parsed.ok) return { ok: false, fieldErrors: parsed.fieldErrors };
+
+	try {
+		const updated = await db
+			.update(serviceTypes)
+			.set({ name: parsed.data.name })
+			.where(and(eq(serviceTypes.id, id), eq(serviceTypes.companyId, access.company.id)))
+			.returning({ id: serviceTypes.id });
+		if (updated.length === 0) return { ok: false, message: "El tipo de servicio no existe en tu empresa." };
+	} catch (error) {
+		if (isUniqueViolation(error)) return NAME_TAKEN;
+		console.error("renameServiceType", error);
+		return { ok: false, message: "No se pudo guardar el tipo de servicio. Inténtalo de nuevo." };
+	}
+
+	refresh();
+	return { ok: true };
+}
+
+/**
+ * Activa o desactiva un tipo de servicio. No se borran: las líneas de
+ * presupuesto los referencian. Uno inactivo no aparece en presupuestos nuevos,
+ * pero los que ya lo usan lo conservan.
+ */
+export async function setServiceTypeActive(rawId: unknown, active: unknown): Promise<ServiceTypeActionState> {
+	const access = await adminAccess();
+	if (!access.ok) return access;
+
+	const id = parseId(rawId);
+	if (id === null || typeof active !== "boolean") return { ok: false, message: "Solicitud inválida." };
+
+	try {
+		const updated = await db
+			.update(serviceTypes)
+			.set({ active })
+			.where(and(eq(serviceTypes.id, id), eq(serviceTypes.companyId, access.company.id)))
+			.returning({ id: serviceTypes.id });
+		if (updated.length === 0) return { ok: false, message: "El tipo de servicio no existe en tu empresa." };
+	} catch (error) {
+		console.error("setServiceTypeActive", error);
+		return { ok: false, message: "No se pudo actualizar el tipo de servicio. Inténtalo de nuevo." };
 	}
 
 	refresh();

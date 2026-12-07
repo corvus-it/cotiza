@@ -330,13 +330,22 @@ export type BudgetVehicleOption = {
 	ownerIds: number[];
 };
 
-/** Tipos de servicio activos. `includeIds` agrega inactivos ya usados en el presupuesto. */
+/**
+ * Tipos de servicio activos de la empresa. `includeIds` agrega inactivos ya
+ * usados en el presupuesto.
+ */
 export async function listServiceTypes(includeIds: number[] = []): Promise<ServiceTypeOption[]> {
+	const { companyId } = await authorize();
 	const active = eq(serviceTypes.active, true);
 	return db
 		.select({ id: serviceTypes.id, name: serviceTypes.name })
 		.from(serviceTypes)
-		.where(includeIds.length > 0 ? or(active, inArray(serviceTypes.id, includeIds)) : active)
+		.where(
+			and(
+				eq(serviceTypes.companyId, companyId),
+				includeIds.length > 0 ? or(active, inArray(serviceTypes.id, includeIds)) : active,
+			),
+		)
 		.orderBy(asc(serviceTypes.name));
 }
 
