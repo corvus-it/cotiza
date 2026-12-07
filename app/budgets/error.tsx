@@ -1,26 +1,15 @@
 "use client";
 
-import { Alert, Button } from "antd";
-import { useEffect } from "react";
+import { RouteError } from "@/app/components/route-error";
 
 export default function BudgetsError({ error, retry }: { error: unknown; retry: () => void }) {
-	useEffect(() => {
-		console.error(error);
-	}, [error]);
-
 	return (
-		<main style={{ padding: 24 }}>
-			<Alert
-				type="error"
-				showIcon
-				title="No se pudieron cargar los presupuestos"
-				description="Ocurrió un error al consultar la base de datos. Inténtalo de nuevo en unos segundos."
-				action={
-					<Button size="small" onClick={() => retry()}>
-						Reintentar
-					</Button>
-				}
-			/>
-		</main>
+		<RouteError
+			error={error}
+			retry={retry}
+			title="No se pudieron cargar los presupuestos"
+			text="Ocurrió un error al consultar los datos. Inténtalo de nuevo en unos segundos."
+			back={{ href: "/budgets", label: "Ver presupuestos" }}
+		/>
 	);
 }
